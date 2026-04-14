@@ -17,10 +17,11 @@
     </div>
 
     <div v-else-if="tapeData.length > 0">
-      <div v-for="line in tapeData.slice(-50).sort((a, b) => b.time - a.time)">
+      <!-- <div v-for="line in tapeData">
         {{ line.time.toFixed(2) }}s &bull; {{ line.speed.toFixed(2) }}km/h
         &bull; {{ line.acceleration.toFixed(2) }} m/s&sup2;
-      </div>
+      </div> -->
+      <LineChart :tapeData="tapeData" />
     </div>
 
     <div v-else>Wybierz plik</div>
@@ -38,6 +39,7 @@ import { EventsOn } from "../wailsjs/runtime/runtime";
 
 import { main } from "../wailsjs/go/models";
 import { LoadingState } from "./types/common.types";
+import LineChart from "./components/LineChart.vue";
 
 const tapeData = ref<main.TapePoint[]>([]);
 const tapeDataState = ref<LoadingState>("INIT");
@@ -64,6 +66,7 @@ async function handleSelectFile() {
     const initialTapeData = await ReadIntialTapeValues();
     StartWatching();
 
+    tapeData.value.length = 0;
     tapeData.value.push(...initialTapeData);
     tapeDataState.value = "LOADED";
   } catch (error) {

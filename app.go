@@ -90,24 +90,25 @@ func (a *App) scanFile(file *os.File) []TapePoint {
 
 		second := int(timeValue)
 
-		fmt.Println(a.initTimeOffset, timeValue, len(fields))
-
-
+		
+		
 		// Only for first line to get initial second offset
 		if a.lastSecond == -1 {
 			a.initTimeOffset = timeValue
 		}
-
+		
 		if second > a.lastSecond {
 			speed, err := strconv.ParseFloat(fields[1], 64)
 			acceleration, err2 := strconv.ParseFloat(fields[2], 64)
-
+			
 			if err == nil && err2 == nil {
 				points = append(points, TapePoint{
 					Time:         timeValue - a.initTimeOffset,
 					Speed:        speed,
 					Acceleration: acceleration,
 				})
+				
+				fmt.Println(timeValue - a.initTimeOffset, speed)
 
 				a.lastSecond = second
 			}
