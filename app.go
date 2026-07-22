@@ -9,26 +9,41 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
-	"github.com/fsnotify/fsnotify"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+type Interval struct {
+	cancel context.CancelFunc
+}
 
 type App struct {
 	ctx            context.Context
 	filePath       string
 	lastOffset     int64
 	mu             sync.Mutex
-	watcher        *fsnotify.Watcher
 	lastSecond     int
 	initTimeOffset float64
+
+	fileWatcher *Interval
 }
 
-type TapePoint struct {
-	Time         float64 `json:"time"`
-	Speed        float64 `json:"speed"`
-	Acceleration float64 `json:"acceleration"`
+type TapeInitData struct {
+	InitTimeOffset float64  `json:"initTimeOffset"`
+	InitLines      []string `json:"initLines"`
 }
+
+// type TapePoint struct {
+// 	Time              float64 `json:"time"`
+// 	Speed             float64 `json:"speed"`
+// 	Acceleration      float64 `json:"acceleration"`
+// 	BrakePressure     float64 `json:"brakePressure"`
+// 	MainPressure      float64 `json:"mainPressure"`
+// 	TractionAmp       float64 `json:"tractionAmp"`
+// 	ReverserDirection int8    `json:"reverserDirection"`
+// 	ControllerState   int8    `json:"controllerState"`
+// }
 
 func extractSecond(timestamp string) (int, error) {
 	parts := strings.Split(timestamp, ".")
@@ -54,6 +69,10 @@ func (a *App) SelectFile() (string, error) {
 		},
 	})
 
+	if a.fileWatcher != nil {
+		a.fileWatcher.cancel()
+	}
+
 	if err != nil {
 		return "", err
 	}
@@ -68,15 +87,19 @@ func (a *App) SelectFile() (string, error) {
 	return file, nil
 }
 
-func (a *App) scanFile(file *os.File) []TapePoint {
-	var points []TapePoint
+func (a *App) scanFile(file *os.File) []string {
+	var lines []string
 
 	scanner := bufio.NewScanner(file)
+
+	if scanner.Err() != nil {
+		println("Scanner error:", scanner.Err().Error())
+		return lines
+	}
 
 	for scanner.Scan() {
 		line := scanner.Text()
 		fields := strings.Split(line, "\t")
-
 
 		if len(fields) != 21 {
 			continue
@@ -90,83 +113,75 @@ func (a *App) scanFile(file *os.File) []TapePoint {
 
 		second := int(timeValue)
 
-		
-		
 		// Only for first line to get initial second offset
 		if a.lastSecond == -1 {
 			a.initTimeOffset = timeValue
 		}
-		
-		if second > a.lastSecond {
-			speed, err := strconv.ParseFloat(fields[1], 64)
-			acceleration, err2 := strconv.ParseFloat(fields[2], 64)
-			
-			if err == nil && err2 == nil {
-				points = append(points, TapePoint{
-					Time:         timeValue - a.initTimeOffset,
-					Speed:        speed,
-					Acceleration: acceleration,
-				})
-				
-				fmt.Println(timeValue - a.initTimeOffset, speed)
 
-				a.lastSecond = second
-			}
+		if second > a.lastSecond {
+			lines = append(lines, line)
+			a.lastSecond = second
 		}
 	}
 
-	return points
+	return lines
 }
 
-func (a *App) ReadIntialTapeValues() ([]TapePoint, error) {
+func (a *App) SetupReader() (*TapeInitData, error) {
+	initData := &TapeInitData{
+		InitTimeOffset: 0,
+		InitLines:      make([]string, 0),
+	}
+
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	file, err := os.Open(a.filePath)
 	if err != nil {
-		return nil, err
+		return initData, err
 	}
 	defer file.Close()
 
 	a.lastSecond = -1
 
-	points := a.scanFile(file)
+	initData.InitLines = a.scanFile(file)
+	initData.InitTimeOffset = a.initTimeOffset
 
 	offset, _ := file.Seek(0, io.SeekEnd)
+
 	a.lastOffset = offset
+	a.fileWatcher = nil
 
-	fmt.Printf("Offset: %d", a.lastOffset)
+	a.StartWatching()
 
-	return points, nil
+	return initData, nil
 }
 
-func (a *App) StartWatching() error {
-	watcher, err := fsnotify.NewWatcher()
-	if err != nil {
-		return err
+func (a *App) StartWatching() {
+	if a.fileWatcher != nil {
+		fmt.Println("Cancelling last ticker...")
+		a.fileWatcher.cancel()
 	}
 
-	a.watcher = watcher
-
-	err = watcher.Add(a.filePath)
-	if err != nil {
-		return err
-	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ticker := time.NewTicker(1 * time.Second)
 
 	go func() {
+		defer ticker.Stop()
+
 		for {
 			select {
-			case event := <-watcher.Events:
-				if event.Op&fsnotify.Write == fsnotify.Write {
-					a.readNewLines()
-				}
-			case err := <-watcher.Errors:
-				println("Watcher error:", err.Error())
+			case <-ticker.C:
+				a.readNewLines()
+				fmt.Println("Tick:", time.Now())
+			case <-ctx.Done():
+				fmt.Println("Stopping timer")
+				return
 			}
 		}
 	}()
 
-	return nil
+	a.fileWatcher = &Interval{cancel: cancel}
 }
 
 func (a *App) readNewLines() {
@@ -181,19 +196,16 @@ func (a *App) readNewLines() {
 
 	file.Seek(a.lastOffset, 0)
 
-	newPoints := a.scanFile(file)
+	newLines := a.scanFile(file)
 
 	offset, _ := file.Seek(0, io.SeekCurrent)
 	a.lastOffset = offset
 
-	if len(newPoints) > 0 {
-		fmt.Println(newPoints)
-		runtime.EventsEmit(a.ctx, "speed_update", newPoints)
+	if len(newLines) > 0 {
+		runtime.EventsEmit(a.ctx, "tape_update", newLines)
 	}
 }
 
 func (a *App) StopWatching() {
-	if a.watcher != nil {
-		a.watcher.Close()
-	}
+	a.fileWatcher.cancel()
 }

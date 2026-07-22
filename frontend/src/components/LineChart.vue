@@ -1,27 +1,45 @@
 <template>
-  <div class="chart-container">
-    <!-- <div :style="{ width: tapeData.length * 2 + 'px', height: '500px' }"> -->
+  <div class="line-chart">
+    <div class="chart-container">
       <canvas id="tape-chart" ref="tape-chart"></canvas>
-    <!-- </div> -->
+    </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { onMounted, PropType, useTemplateRef } from "vue";
-import { TapePoint } from "../types/common.types";
 import { Chart } from "chart.js/auto";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
+import { TapeLineData } from "../types/common.types";
 
 const props = defineProps({
   tapeData: {
-    type: Array as PropType<TapePoint[]>,
+    type: Array as PropType<TapeLineData[]>,
     required: true,
   },
 });
 
+const emits = defineEmits(["tapeUpdate"]);
 const tapeChart = useTemplateRef<HTMLCanvasElement>("tape-chart");
+
+let chart: Chart | null = null;
 
 onMounted(() => {
   setupChart();
+
+  // EventsOn("tape_update", (newPoints: string[]) => {
+  //   emits("tapeUpdate", newPoints);
+
+  //   if (chart) {
+  //     chart.data.labels!.push(
+  //       ...newPoints.map((d) => parseInt(d.time.toString())),
+  //     );
+
+  //     chart.data.datasets[0].data.push(...newPoints.map((d) => d.speed));
+
+  //     chart.update();
+  //   }
+  // });
 });
 
 function setupChart() {
@@ -29,7 +47,7 @@ function setupChart() {
 
   const filteredData = props.tapeData;
 
-  new Chart(tapeChart.value, {
+  chart = new Chart(tapeChart.value, {
     type: "line",
     data: {
       labels: filteredData.map((d) => parseInt(d.time.toString())),
@@ -37,27 +55,89 @@ function setupChart() {
         {
           label: "Prędkość",
           data: filteredData.map((d) => d.speed),
+          backgroundColor: "rgba(255,99,132,0.2)",
+          borderColor: "rgba(255,99,132,1)",
+          pointBorderWidth: 0,
         },
       ],
     },
+
     options: {
+      maintainAspectRatio: false,
+
       scales: {
         x: {
           title: {
             display: true,
             text: "Czas",
           },
+          grid: {
+            display: true,
+            color: "rgba(255,99,132,0.2)",
+          },
+          ticks: {
+            stepSize: 200,
+          },
+        },
+
+        y: {
+          grid: {
+            display: true,
+            color: "rgba(255,99,132,0.2)",
+          },
+          suggestedMax: 200,
+        },
+      },
+
+      transitions: {
+        zoom: {
+          animation: {
+            duration: 0,
+          },
+        },
+      },
+
+      plugins: {
+        zoom: {
+          pan: {
+            enabled: true,
+            mode: "x",
+          },
+
+          zoom: {
+            wheel: {
+              enabled: true,
+            },
+            pinch: {
+              enabled: true,
+            },
+            drag: {
+              enabled: true,
+              modifierKey: "shift",
+              drawTime: "afterDraw",
+            },
+            mode: "x",
+            scaleMode: "y",
+          },
         },
       },
     },
   });
+
+  chart.canvas.width = 1000;
+  chart.canvas.height = 350;
 }
 </script>
 
 <style>
-.chart-container {
+.line-chart {
   width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto;
+}
+
+.chart-container {
+  /* position: relative; */
+  height: 350px;
+  min-width: 1000px;
 }
 </style>

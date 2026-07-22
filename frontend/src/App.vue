@@ -1,60 +1,77 @@
 <template>
   <div id="app">
-    <button @click="handleSelectFile">WYBIERZ PLIK</button>
-    <button @click="handleSelectFile">ZRESETUJ PLIK</button>
+    <div class="app-container">
+      <div class="actions">
+        <button class="btn btn-action" @click="handleSelectFile">
+          WYBIERZ PLIK
+        </button>
+        <button class="btn btn-action" @click="handleReset">ZRESETUJ</button>
+      </div>
 
-    <hr />
+      <hr />
 
-    <div v-if="chosenFileName">
-      Wybrany plik:
-      <b>{{ chosenFileName.split("Documents")[1] || chosenFileName }}</b>
+      <div v-if="chosenFileName">
+        Wybrany plik:
+        <b>{{ chosenFileName.split("Documents")[1] || chosenFileName }}</b>
+      </div>
+
+      <div v-if="tapeDataState == 'INIT'">
+        Wybierz taśmę z folderu <i>Dokumenty/TTSK/TrainDriver2/Tapes</i>!
+      </div>
+
+      <div v-else-if="tapeDataState == 'LOADING'">Przetwarzanie taśmy...</div>
+
+      <div v-else-if="tapeDataState == 'ERROR'">
+        Ups! Coś poszło nie tak: {{ tapeDataError }}
+      </div>
+
+      <TapeContent :tapeLines="tapeLines" v-else-if="tapeLines.length > 0" />
+
+      <div v-else>Brak danych w wybranej taśmie!</div>
     </div>
-
-    <div v-if="tapeDataState == 'LOADING'">Ładowanie pliku...</div>
-
-    <div v-else-if="tapeDataState == 'ERROR'">
-      Ups! Coś poszło nie tak: {{ tapeDataError }}
-    </div>
-
-    <div v-else-if="tapeData.length > 0">
-      <!-- <div v-for="line in tapeData">
-        {{ line.time.toFixed(2) }}s &bull; {{ line.speed.toFixed(2) }}km/h
-        &bull; {{ line.acceleration.toFixed(2) }} m/s&sup2;
-      </div> -->
-      <LineChart :tapeData="tapeData" />
-    </div>
-
-    <div v-else>Wybierz plik</div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { onMounted, ref } from "vue";
-import {
-  ReadIntialTapeValues,
-  SelectFile,
-  StartWatching,
-} from "../wailsjs/go/main/App";
+import { computed, ref } from "vue";
+import { SelectFile, SetupReader, StopWatching } from "../wailsjs/go/main/App";
+
+import { LoadingState, TapeLineData } from "./types/common.types";
 import { EventsOn } from "../wailsjs/runtime/runtime";
+import TapeContent from "./components/TapeContent.vue";
+import Speedometer from "./components/Speedometer.vue";
 
-import { main } from "../wailsjs/go/models";
-import { LoadingState } from "./types/common.types";
-import LineChart from "./components/LineChart.vue";
-
-const tapeData = ref<main.TapePoint[]>([]);
+const tapeLines = ref<TapeLineData[]>([]);
 const tapeDataState = ref<LoadingState>("INIT");
 const tapeDataError = ref("");
 
 const chosenFileName = ref("");
 
-onMounted(() => {
-  EventsOn("speed_update", (newPoints: main.TapePoint[]) => {
-    tapeData.value.push(...newPoints);
-  });
+EventsOn("tape_update", (newLines: string[]) => {
+  tapeLines.value.push(...parseTapeLines(newLines));
 });
 
+function parseTapeLines(lines: string[]): TapeLineData[] {
+  const newTapeData: TapeLineData[] = lines.map((line) => {
+    const lineData = line.split("\t");
+
+    return {
+      time: Number(lineData[0]),
+      speed: Number(lineData[1]),
+      acceleration: Number(lineData[2]),
+      brakePressure: Number(lineData[8]),
+      mainPressure: Number(lineData[9]),
+      tractionAmp: Number(lineData[10]),
+      controllerState: Number(lineData[11]),
+      reverserDirection: Number(lineData[13]),
+    };
+  });
+
+  return newTapeData;
+}
+
 async function handleSelectFile() {
-  tapeDataState.value = "LOADING";
+  tapeDataState.value = "INIT";
   tapeDataError.value = "";
   chosenFileName.value = "";
 
@@ -63,17 +80,43 @@ async function handleSelectFile() {
   chosenFileName.value = file;
 
   try {
-    const initialTapeData = await ReadIntialTapeValues();
-    StartWatching();
+    tapeDataState.value = "LOADING";
 
-    tapeData.value.length = 0;
-    tapeData.value.push(...initialTapeData);
+    const initTapeData = await SetupReader();
+
+    tapeLines.value.length = 0;
+    tapeLines.value.push(...parseTapeLines(initTapeData.initLines));
+
     tapeDataState.value = "LOADED";
   } catch (error) {
     tapeDataState.value = "ERROR";
     tapeDataError.value = `${error}`;
   }
 }
+
+async function handleReset() {
+  tapeDataState.value = "INIT";
+  tapeDataError.value = "";
+  tapeLines.value.length = 0;
+  chosenFileName.value = "";
+
+  StopWatching();
+}
 </script>
 
-<style></style>
+<style>
+#app {
+  min-height: 100vh;
+  text-align: center;
+}
+
+.app-container {
+  padding: 0.5em;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5em;
+}
+</style>

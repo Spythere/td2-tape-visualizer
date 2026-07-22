@@ -1,19 +1,17 @@
 export namespace main {
 	
-	export class TapePoint {
-	    time: number;
-	    speed: number;
-	    acceleration: number;
+	export class TapeInitData {
+	    initTimeOffset: number;
+	    initLines: string[];
 	
 	    static createFrom(source: any = {}) {
-	        return new TapePoint(source);
+	        return new TapeInitData(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.time = source["time"];
-	        this.speed = source["speed"];
-	        this.acceleration = source["acceleration"];
+	        this.initTimeOffset = source["initTimeOffset"];
+	        this.initLines = source["initLines"];
 	    }
 	}
 

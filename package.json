@@ -1,0 +1,12 @@
+{
+  "name": "td2-tape-reader",
+  "version": "1.0.0",
+  "main": "index.js",
+  "repository": "git@github.com:Spythere/td2-tape-visualizer.git",
+  "author": "Spythere <spythere@protonmail.com>",
+  "license": "MIT",
+  "scripts": {
+    "dev:linux": "wails dev -tags webkit2_41",
+    "build:linux": "wails build -tags webkit2_41"
+  }
+}
