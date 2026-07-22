@@ -3,7 +3,7 @@
     class="speedometer"
     ref="speedometer"
     width="400"
-    height="300"
+    height="270"
   ></canvas>
 </template>
 
@@ -60,7 +60,7 @@ function draw() {
   ctx.clearRect(0, 0, w, h);
 
   const cx = w / 2;
-  const cy = (h * 2) / 3;
+  const cy = h * 3/4;
 
   const radius = Math.min(w * 0.42, h * 0.85);
 

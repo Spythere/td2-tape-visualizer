@@ -33,13 +33,12 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from "vue";
+import { ref } from "vue";
 import { SelectFile, SetupReader, StopWatching } from "../wailsjs/go/main/App";
 
 import { LoadingState, TapeLineData } from "./types/common.types";
 import { EventsOn } from "../wailsjs/runtime/runtime";
 import TapeContent from "./components/TapeContent.vue";
-import Speedometer from "./components/Speedometer.vue";
 
 const tapeLines = ref<TapeLineData[]>([]);
 const tapeDataState = ref<LoadingState>("INIT");
@@ -58,12 +57,12 @@ function parseTapeLines(lines: string[]): TapeLineData[] {
     return {
       time: Number(lineData[0]),
       speed: Number(lineData[1]),
-      acceleration: Number(lineData[2]),
+      acceleration: Number(lineData[2]) * -1,
       brakePressure: Number(lineData[8]),
       mainPressure: Number(lineData[9]),
       tractionAmp: Number(lineData[10]),
       controllerState: Number(lineData[11]),
-      reverserDirection: Number(lineData[13]),
+      mainBrakeState: Number(lineData[13]),
     };
   });
 

@@ -2,8 +2,13 @@
   <div class="tape-content">
     <Speedometer :speed="currentTapeData.speed" />
 
+    <div class="stats">
+      <div>&empty; {{ averages.speedAvg.toFixed(2) }} km/h<sup></sup></div>
+      <div>&empty; {{ averages.accAvg.toFixed(2) }} m/s<sup>2</sup></div>
+    </div>
+
     <div class="tiles">
-      <div class="info-tile">
+      <div class="tile-box">
         <div class="tile-value">
           {{ currentTapeData.acceleration.toFixed(2) }}
           <span class="value-unit">m/s<sup>2</sup></span>
@@ -11,7 +16,7 @@
         <div class="tile-title">Przyspieszenie</div>
       </div>
 
-      <div class="info-tile">
+      <div class="tile-box">
         <div class="tile-value">
           {{ currentTapeData.brakePressure.toFixed(2) }}
           <span class="value-unit">MPa<sup></sup></span>
@@ -19,7 +24,7 @@
         <div class="tile-title">Cylinder hamulca</div>
       </div>
 
-      <div class="info-tile">
+      <div class="tile-box">
         <div class="tile-value">
           {{ currentTapeData.mainPressure.toFixed(2) }}
           <span class="value-unit">MPa<sup></sup></span>
@@ -27,13 +32,22 @@
         <div class="tile-title">Zbiornik główny</div>
       </div>
 
-      <div class="info-tile">
+      <div class="tile-box">
         <div class="tile-value">
           {{ currentTapeData.tractionAmp.toFixed(2) }}
           <span class="value-unit">A<sup></sup></span>
         </div>
         <div class="tile-title">Prąd silników</div>
       </div>
+    </div>
+
+    <div class="details">
+      <ul>
+        <li>Odczytane linijki z taśmy: {{ tapeLines.length }}</li>
+        <li>Ostatni znacznik czasowy: {{ currentTapeData.time.toFixed(2) }}</li>
+        <li>Nastawa hamulca głównego: {{ currentTapeData.mainBrakeState }}</li>
+        <li>Nastawa jazdy: {{ currentTapeData.controllerState }}</li>
+      </ul>
     </div>
 
     <!-- <div>
@@ -87,9 +101,36 @@ const props = defineProps({
 const currentTapeData = computed(
   () => props.tapeLines[props.tapeLines.length - 1],
 );
+
+const averages = computed(() => {
+  let speedAvg = 0,
+    accAvg = 0;
+
+  if (props.tapeLines.length == 0) return { speedAvg, accAvg };
+
+  props.tapeLines.forEach((l) => {
+    speedAvg += l.speed;
+    accAvg += l.acceleration;
+  });
+
+  speedAvg /= props.tapeLines.length;
+  accAvg /= props.tapeLines.length;
+
+  return { speedAvg, accAvg };
+});
 </script>
 
 <style scoped>
+.stats {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 0.5em;
+  font-size: 1.15em;
+  color: #ccc;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -98,7 +139,7 @@ const currentTapeData = computed(
   gap: 0.5em;
 }
 
-.info-tile {
+.tile-box {
   line-height: 1.5em;
   background-color: var(--clr-bg2);
   padding: 0.5em;
@@ -117,4 +158,12 @@ const currentTapeData = computed(
   color: #ccc;
 }
 
+.details {
+  text-align: left;
+  margin-top: 1em;
+}
+
+.details > ul { 
+  padding-left: 1.5em;
+}
 </style>

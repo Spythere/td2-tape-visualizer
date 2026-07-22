@@ -97,11 +97,17 @@ func (a *App) scanFile(file *os.File) []string {
 		return lines
 	}
 
+	newLines := []string{}
+
 	for scanner.Scan() {
 		line := scanner.Text()
+		newLines = append(newLines, line)
+	}
+
+	for i, line := range newLines {
 		fields := strings.Split(line, "\t")
 
-		if len(fields) != 21 {
+		if len(fields) != 21 || i == len(newLines)-1 {
 			continue
 		}
 
@@ -113,7 +119,6 @@ func (a *App) scanFile(file *os.File) []string {
 
 		second := int(timeValue)
 
-		// Only for first line to get initial second offset
 		if a.lastSecond == -1 {
 			a.initTimeOffset = timeValue
 		}

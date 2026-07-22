@@ -7,6 +7,6 @@ export interface TapeLineData {
   brakePressure: number;
   mainPressure: number;
   tractionAmp: number;
-  reverserDirection: number;
+  mainBrakeState: number;
   controllerState: number;
 }
